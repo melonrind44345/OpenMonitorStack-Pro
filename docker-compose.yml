@@ -1,0 +1,97 @@
+version: '3.8'
+# 定义项目使用的网络，所有服务（除了特殊需求的）都将加入此网络
+networks:
+  monitor-net:
+    driver: bridge
+services:
+  # 1. 系统指标采集器
+  node_exporter:
+    image: prom/node-exporter:latest
+    container_name: node_exporter
+    command:
+      - '--path.rootfs=/host'
+    pid: host
+    restart: unless-stopped
+    volumes:
+      - '/:/host:ro,rslave'
+    network_mode: "host"  # 使用宿主机网络以便获取真实 IP 指标
+  # 注意：它不在 monitor-net 中，Prometheus 需通过主机IP访问它
+  # 2. 核心存储与拉取引擎
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'                    # 可选：允许API热重载
+    ports:
+      - "9090:9090" # 映射到宿主机，供外部访问
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./config/prometheus/alerts.yml:/etc/prometheus/alerts.yml
+      - prometheus_data:/prometheus
+    networks:
+      - monitor-net
+    depends_on:
+      - node_exporter  # 表示启动顺序依赖，但网络连通需靠配置
+    # 关键：prometheus 在 bridge 网络中，需要通过宿主机IP抓取 host 网络中的 node_exporter
+  # 3. 告警管理器
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./config/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+      - alertmanager_data:/alertmanager
+    networks:
+      - monitor-net
+  # 4. 可视化层
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}          # 引用环境变量
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - monitor-net
+    depends_on:
+      - prometheus                                  # 等待 Prometheus 启动
+
+
+#  mc-server:
+#   image: itzg/minecraft-server:latest
+#    container_name: mc-server
+#    restart: unless-stopped
+#    ports:
+#      - "25565:25565"
+#    environment:
+#      EULA: "TRUE"
+#      MEMORY: "2G"
+#    volumes:
+#      - ./minecraft-data:/data
+
+#  dst-server:
+#    image: jamesits/dst-server:latest
+#    container_name: dst-server
+#    restart: unless-stopped
+#    network_mode: "host"
+#    environment:
+#    - CLUSTER_TOKEN=${DST_CLUSTER_TOKEN}
+#    volumes:
+#    - ./services/dst-server/config:/config
+#    - ./data/dst_world:/data
+#  stdin_open: true
+#  tty: true
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:
+

@@ -1,0 +1,21 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ['alertname']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 1h
+  receiver: 'web.hook' # 默认接收器
+
+receivers:
+  - name: 'web.hook'
+    webhook_configs:
+      # 示例：发送到钉钉或自定义 Webhook 服务
+      - url: 'http://127.0.0.1:5001/' 
+  # 实际生产中配置 email_configs 或 dingtalk_configs
+  # - name: 'email-admin'
+  #   email_configs:
+  #     - to: 'admin@example.com'
+  #       from: 'alert@example.com'
+  #       smarthost: 'smtp.example.com:587'

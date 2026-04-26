@@ -1,0 +1,20 @@
+# 忽略所有敏感的环境变量文件
+.env
+*.env
+
+# 忽略所有数据目录（容器运行时生成的数据）
+data/
+!data/.gitkeep          
+# 可选：保留一个空文件，以便git能跟踪空data目录
+
+# 忽略Docker镜像等大文件
+*.tar
+*.tar.gz
+*.tar.bz2
+
+# 忽略日志文件
+*.log
+logs/
+# 忽略Python虚拟环境（ custom_app_exporter.py 会用到）
+venv/
+.venv/
